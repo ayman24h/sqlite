@@ -1,7 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../db/db_helper.dart';
-import 'dart:io';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -11,9 +11,19 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  final DBHelper dbHelper = DBHelper();
-  Map<String, dynamic>? user;
-  XFile? pickedImage;
+  final db = DBHelper();
+  File? image;
+  String name = '';
+
+  Future<void> pickImage() async {
+    final picked =
+        await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (picked != null) {
+      image = File(picked.path);
+      await db.saveUser(name, picked.path);
+      setState(() {});
+    }
+  }
 
   @override
   void initState() {
@@ -22,60 +32,52 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void loadUser() async {
-    final u = await dbHelper.getUser();
-    setState(() => user = u);
-  }
-
-  void pickImage() async {
-    final ImagePicker picker = ImagePicker();
-    final image = await picker.pickImage(source: ImageSource.gallery);
-    if (image != null) {
-      await dbHelper.saveUser(user?['name'] ?? 'User', image.path);
-      loadUser();
+    final user = await db.getUser();
+    if (user != null) {
+      name = user['name'];
+      if (user['image'] != null) {
+        image = File(user['image']);
+      }
+      setState(() {});
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (user == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            GestureDetector(
-              onTap: pickImage,
-              child: CircleAvatar(
-                radius: 50,
-                backgroundImage: user!['image'] != null
-                    ? FileImage(File(user!['image']))
-                    : null,
-                child: user!['image'] == null ? const Icon(Icons.person, size: 50) : null,
-              ),
+      body: Column(
+        children: [
+          const SizedBox(height: 20),
+          GestureDetector(
+            onTap: pickImage,
+            child: CircleAvatar(
+              radius: 50,
+              backgroundImage: image != null ? FileImage(image!) : null,
+              child: image == null ? const Icon(Icons.camera_alt) : null,
             ),
-            const SizedBox(height: 12),
-            Text(user!['name'], style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 24),
-            const Text('Done Tasks', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            Expanded(
-              child: FutureBuilder<List<Map<String, dynamic>>>(
-                future: dbHelper.getDoneTasks(),
-                builder: (context, snapshot) {
-                  if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-                  final tasks = snapshot.data!;
-                  if (tasks.isEmpty) return const Center(child: Text('No done tasks yet'));
-                  return ListView.builder(
-                    itemCount: tasks.length,
-                    itemBuilder: (context, index) => ListTile(
-                      title: Text(tasks[index]['title']),
-                    ),
-                  );
-                },
-              ),
+          ),
+          const SizedBox(height: 10),
+          Text(name.isEmpty ? 'User' : name,
+              style: const TextStyle(fontSize: 20)),
+          const Divider(),
+          const Text('Completed Tasks'),
+          Expanded(
+            child: FutureBuilder(
+              future: db.getDoneTasks(),
+              builder: (_, snapshot) {
+                if (!snapshot.hasData) return Container();
+                final tasks =
+                    snapshot.data as List<Map<String, dynamic>>;
+                return ListView.builder(
+                  itemCount: tasks.length,
+                  itemBuilder: (_, i) =>
+                      ListTile(title: Text(tasks[i]['title'])),
+                );
+              },
             ),
-          ],
-        ),
+          )
+        ],
       ),
     );
   }
