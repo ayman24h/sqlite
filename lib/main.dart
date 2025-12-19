@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import 'screens/login_screen.dart';
+import 'screens/signup_screen.dart';
+import 'screens/profile_screen.dart';
 import 'screens/home_screen.dart';
 
 void main() {
-  /// INIT DP HERE IF NEEDED
-  // final DBHelper dbHelper = DBHelper();
-
   runApp(const MyApp());
 }
 
@@ -13,9 +13,15 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
+    return MaterialApp(
       debugShowCheckedModeBanner: false,
-      home: HomeScreen(),
+      initialRoute: '/login',
+      routes: {
+        '/login': (context) => const LoginScreen(),
+        '/signup': (context) => const SignupScreen(),
+        '/profile': (context) => const ProfileScreen(),
+        '/home': (context) => const HomeScreen(),
+      },
     );
   }
 }
